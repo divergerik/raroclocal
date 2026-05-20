@@ -89,3 +89,85 @@ def test_anthropic_provider_uses_model_from_settings(anthropic_settings, mock_an
 
         call_kwargs = mock_client.messages.create.call_args.kwargs
         assert call_kwargs["model"] == "claude-opus-4-5"
+
+
+from raroc_agent.providers.gemini_provider import GeminiProvider
+
+
+# ── Gemini fixtures ──────────────────────────────────────────────────────────
+
+@pytest.fixture
+def gemini_settings(monkeypatch):
+    monkeypatch.setenv("RAROC_PROVIDER", "gemini")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    monkeypatch.delenv("RAROC_MODEL", raising=False)
+    return Settings()
+
+
+# ── GeminiProvider tests ─────────────────────────────────────────────────────
+
+def test_gemini_provider_sends_message(gemini_settings):
+    with patch("raroc_agent.providers.gemini_provider.genai.Client") as MockClient:
+        mock_client = MockClient.return_value
+        mock_chat = MagicMock()
+        mock_client.chats.create.return_value = mock_chat
+        mock_response = MagicMock()
+        mock_response.text = "El RAROC es una métrica."
+        mock_chat.send_message.return_value = mock_response
+
+        provider = GeminiProvider(system_prompt="You are RAROC.", settings=gemini_settings)
+        result = provider.ask("¿Qué es el RAROC?")
+
+        mock_chat.send_message.assert_called_once_with("¿Qué es el RAROC?")
+        assert result == "El RAROC es una métrica."
+
+
+def test_gemini_provider_returns_response_text(gemini_settings):
+    with patch("raroc_agent.providers.gemini_provider.genai.Client") as MockClient:
+        mock_client = MockClient.return_value
+        mock_chat = MagicMock()
+        mock_client.chats.create.return_value = mock_chat
+        mock_response = MagicMock()
+        mock_response.text = "Respuesta esperada."
+        mock_chat.send_message.return_value = mock_response
+
+        provider = GeminiProvider(system_prompt="You are RAROC.", settings=gemini_settings)
+        result = provider.ask("Pregunta")
+
+        assert result == "Respuesta esperada."
+
+
+def test_gemini_provider_reset_creates_new_chat(gemini_settings):
+    with patch("raroc_agent.providers.gemini_provider.genai.Client") as MockClient:
+        mock_client = MockClient.return_value
+        original_chat = MagicMock()
+        new_chat = MagicMock()
+        mock_client.chats.create.side_effect = [original_chat, new_chat]
+
+        provider = GeminiProvider(system_prompt="You are RAROC.", settings=gemini_settings)
+        provider.reset()
+
+        assert provider._chat is new_chat
+        assert mock_client.chats.create.call_count == 2
+
+
+def test_gemini_provider_uses_model_from_settings(gemini_settings):
+    with patch("raroc_agent.providers.gemini_provider.genai.Client") as MockClient:
+        mock_client = MockClient.return_value
+        mock_client.chats.create.return_value = MagicMock()
+
+        GeminiProvider(system_prompt="You are RAROC.", settings=gemini_settings)
+
+        call_kwargs = mock_client.chats.create.call_args.kwargs
+        assert call_kwargs["model"] == "gemini-3.1-flash"
+
+
+def test_gemini_provider_passes_system_instruction(gemini_settings):
+    with patch("raroc_agent.providers.gemini_provider.genai.Client") as MockClient:
+        mock_client = MockClient.return_value
+        mock_client.chats.create.return_value = MagicMock()
+
+        GeminiProvider(system_prompt="Custom system prompt.", settings=gemini_settings)
+
+        call_kwargs = mock_client.chats.create.call_args.kwargs
+        assert call_kwargs["config"].system_instruction == "Custom system prompt."
