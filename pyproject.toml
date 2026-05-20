@@ -2,6 +2,12 @@
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools]
+packages = ["raroc_agent"]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
 [project]
 name = "raroc-agent"
 version = "0.1.0"
