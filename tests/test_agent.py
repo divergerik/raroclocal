@@ -6,83 +6,49 @@ from raroc_agent.config import Settings
 
 @pytest.fixture
 def settings(monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("RAROC_PROVIDER", "gemini")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
     monkeypatch.setenv("RAROC_DOCS_DIR", "docs")
     return Settings()
 
 
-@pytest.fixture
-def mock_anthropic_response():
-    response = MagicMock()
-    response.content = [MagicMock(text="El RAROC es una métrica de rentabilidad ajustada al riesgo.")]
-    return response
+def test_agent_delegates_ask_to_provider(settings):
+    mock_provider = MagicMock()
+    mock_provider.ask.return_value = "El RAROC es una métrica de rentabilidad ajustada al riesgo."
+
+    with patch("raroc_agent.agent.get_provider", return_value=mock_provider):
+        agent = RarocAgent(system_prompt="You are RAROC.", settings=settings)
+        result = agent.ask("¿Qué es el RAROC?")
+
+    mock_provider.ask.assert_called_once_with("¿Qué es el RAROC?")
+    assert result == "El RAROC es una métrica de rentabilidad ajustada al riesgo."
 
 
-def test_agent_sends_user_message_to_api(settings, mock_anthropic_response):
-    with patch("raroc_agent.agent.anthropic.Anthropic") as MockClient:
-        mock_client = MockClient.return_value
-        mock_client.messages.create.return_value = mock_anthropic_response
+def test_agent_delegates_reset_to_provider(settings):
+    mock_provider = MagicMock()
 
-        agent = RarocAgent(system_prompt="You are RAROC agent.", settings=settings)
-        response = agent.ask("¿Qué es el RAROC?")
-
-        mock_client.messages.create.assert_called_once()
-        call_kwargs = mock_client.messages.create.call_args.kwargs
-        assert call_kwargs["messages"][0]["role"] == "user"
-        assert call_kwargs["messages"][0]["content"] == "¿Qué es el RAROC?"
-
-
-def test_agent_returns_text_from_response(settings, mock_anthropic_response):
-    with patch("raroc_agent.agent.anthropic.Anthropic") as MockClient:
-        mock_client = MockClient.return_value
-        mock_client.messages.create.return_value = mock_anthropic_response
-
-        agent = RarocAgent(system_prompt="You are RAROC agent.", settings=settings)
-        response = agent.ask("¿Qué es el RAROC?")
-
-        assert response == "El RAROC es una métrica de rentabilidad ajustada al riesgo."
-
-
-def test_agent_maintains_conversation_history(settings, mock_anthropic_response):
-    with patch("raroc_agent.agent.anthropic.Anthropic") as MockClient:
-        mock_client = MockClient.return_value
-        mock_client.messages.create.return_value = mock_anthropic_response
-
-        agent = RarocAgent(system_prompt="You are RAROC agent.", settings=settings)
-        agent.ask("Primera pregunta")
-        agent.ask("Segunda pregunta")
-
-        second_call_kwargs = mock_client.messages.create.call_args.kwargs
-        messages = second_call_kwargs["messages"]
-        # history: user1, assistant1, user2
-        assert len(messages) == 3
-        assert messages[0]["role"] == "user"
-        assert messages[1]["role"] == "assistant"
-        assert messages[2]["role"] == "user"
-        assert messages[2]["content"] == "Segunda pregunta"
-
-
-def test_agent_reset_clears_history(settings, mock_anthropic_response):
-    with patch("raroc_agent.agent.anthropic.Anthropic") as MockClient:
-        mock_client = MockClient.return_value
-        mock_client.messages.create.return_value = mock_anthropic_response
-
-        agent = RarocAgent(system_prompt="You are RAROC agent.", settings=settings)
-        agent.ask("Primera pregunta")
+    with patch("raroc_agent.agent.get_provider", return_value=mock_provider):
+        agent = RarocAgent(system_prompt="You are RAROC.", settings=settings)
         agent.reset()
-        agent.ask("Después del reset")
 
-        last_call_kwargs = mock_client.messages.create.call_args.kwargs
-        assert len(last_call_kwargs["messages"]) == 1
+    mock_provider.reset.assert_called_once()
 
 
-def test_agent_uses_model_from_settings(settings, mock_anthropic_response):
-    with patch("raroc_agent.agent.anthropic.Anthropic") as MockClient:
-        mock_client = MockClient.return_value
-        mock_client.messages.create.return_value = mock_anthropic_response
+def test_agent_passes_system_prompt_to_provider(settings):
+    mock_provider = MagicMock()
 
-        agent = RarocAgent(system_prompt="You are RAROC agent.", settings=settings)
-        agent.ask("Test")
+    with patch("raroc_agent.agent.get_provider", return_value=mock_provider) as mock_factory:
+        RarocAgent(system_prompt="Custom system prompt.", settings=settings)
 
-        call_kwargs = mock_client.messages.create.call_args.kwargs
-        assert call_kwargs["model"] == settings.model
+    args, _ = mock_factory.call_args
+    assert args[1] == "Custom system prompt."
+
+
+def test_agent_passes_settings_to_provider(settings):
+    mock_provider = MagicMock()
+
+    with patch("raroc_agent.agent.get_provider", return_value=mock_provider) as mock_factory:
+        RarocAgent(system_prompt="You are RAROC.", settings=settings)
+
+    args, _ = mock_factory.call_args
+    assert args[0] is settings

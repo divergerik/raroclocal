@@ -1,12 +1,14 @@
 from dataclasses import dataclass, field
-import anthropic
 from raroc_agent.config import Settings
+from raroc_agent.providers import get_provider
+from raroc_agent.providers.base import BaseProvider
 
 
 @dataclass
 class RarocAgent:
     """
-    Wraps the Anthropic client with multi-turn conversation history.
+    Thin shell that delegates to a provider (Gemini or Anthropic).
+    Provider is selected via Settings.provider at construction time.
 
     Usage:
         agent = RarocAgent(system_prompt=load_system_prompt(docs_dir), settings=settings)
@@ -17,27 +19,15 @@ class RarocAgent:
 
     system_prompt: str
     settings: Settings
-    _history: list[dict] = field(default_factory=list, init=False, repr=False)
-    _client: anthropic.Anthropic = field(init=False, repr=False)
+    _provider: BaseProvider = field(init=False, repr=False)
 
     def __post_init__(self):
-        self._client = anthropic.Anthropic(api_key=self.settings.api_key)
+        self._provider = get_provider(self.settings, self.system_prompt)
 
     def ask(self, user_message: str) -> str:
-        """Send a message and return the assistant's reply. History is preserved."""
-        self._history.append({"role": "user", "content": user_message})
-
-        response = self._client.messages.create(
-            model=self.settings.model,
-            max_tokens=self.settings.max_tokens,
-            system=self.system_prompt,
-            messages=list(self._history),
-        )
-
-        assistant_reply = response.content[0].text
-        self._history.append({"role": "assistant", "content": assistant_reply})
-        return assistant_reply
+        """Send a message and return the assistant's reply."""
+        return self._provider.ask(user_message)
 
     def reset(self) -> None:
         """Clear conversation history to start a new session."""
-        self._history = []
+        self._provider.reset()

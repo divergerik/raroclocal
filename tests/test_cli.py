@@ -4,20 +4,18 @@ from raroc_agent.cli import build_agent, run_single_query
 
 
 @pytest.fixture
-def mock_response():
-    response = MagicMock()
-    response.content = [MagicMock(text="El RAROC es el cociente entre resultado ajustado al riesgo y capital.")]
-    return response
+def mock_provider():
+    provider = MagicMock()
+    provider.ask.return_value = "El RAROC es el cociente entre resultado ajustado al riesgo y capital."
+    return provider
 
 
-def test_build_agent_loads_all_docs(docs_dir, monkeypatch, mock_response):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+def test_build_agent_loads_all_docs(docs_dir, monkeypatch, mock_provider):
+    monkeypatch.setenv("RAROC_PROVIDER", "gemini")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
     monkeypatch.setenv("RAROC_DOCS_DIR", str(docs_dir))
 
-    with patch("raroc_agent.agent.anthropic.Anthropic") as MockClient:
-        mock_client = MockClient.return_value
-        mock_client.messages.create.return_value = mock_response
-
+    with patch("raroc_agent.agent.get_provider", return_value=mock_provider):
         agent = build_agent()
         # System prompt should contain content from all 4 docs
         assert "You are an agent." in agent.system_prompt
@@ -26,17 +24,13 @@ def test_build_agent_loads_all_docs(docs_dir, monkeypatch, mock_response):
         assert "Public: anything public." in agent.system_prompt
 
 
-def test_run_single_query_calls_agent_and_prints(docs_dir, monkeypatch, mock_response, capsys):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+def test_run_single_query_calls_agent_and_prints(docs_dir, monkeypatch, mock_provider, capsys):
+    monkeypatch.setenv("RAROC_PROVIDER", "gemini")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
     monkeypatch.setenv("RAROC_DOCS_DIR", str(docs_dir))
 
-    with patch("raroc_agent.agent.anthropic.Anthropic") as MockClient:
-        mock_client = MockClient.return_value
-        mock_client.messages.create.return_value = mock_response
-
+    with patch("raroc_agent.agent.get_provider", return_value=mock_provider):
         agent = build_agent()
         run_single_query(agent, "¿Qué es el RAROC?")
 
-        mock_client.messages.create.assert_called_once()
-        call_kwargs = mock_client.messages.create.call_args.kwargs
-        assert call_kwargs["messages"][0]["content"] == "¿Qué es el RAROC?"
+        mock_provider.ask.assert_called_once_with("¿Qué es el RAROC?")
