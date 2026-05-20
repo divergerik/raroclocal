@@ -55,16 +55,22 @@ def run_interactive(agent: RarocAgent) -> None:
             continue
 
         console.print("\n[bold green]Agente:[/bold green]")
-        with console.status("[dim]Pensando...[/dim]"):
-            reply = agent.ask(user_input)
-
-        console.print(Markdown(reply))
+        try:
+            with console.status("[dim]Pensando...[/dim]"):
+                reply = agent.ask(user_input)
+            console.print(Markdown(reply))
+        except Exception as e:
+            console.print(f"[red]Error consultando el agente:[/red] {e}")
 
 
 def run_single_query(agent: RarocAgent, query: str) -> None:
     """Run a single query and print the result (for scripted use)."""
-    reply = agent.ask(query)
-    console.print(Markdown(reply))
+    try:
+        reply = agent.ask(query)
+        console.print(Markdown(reply))
+    except Exception as e:
+        console.print(f"[red]Error consultando el agente:[/red] {e}")
+        sys.exit(1)
 
 
 def main() -> None:
