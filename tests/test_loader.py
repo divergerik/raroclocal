@@ -4,25 +4,61 @@ from raroc_agent.config import Settings
 from raroc_agent.loader import load_system_prompt
 
 
+# ── Config tests ────────────────────────────────────────────────────────────
+
 def test_settings_loads_docs_dir_from_env(tmp_path, monkeypatch):
     monkeypatch.setenv("RAROC_DOCS_DIR", str(tmp_path))
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    monkeypatch.delenv("RAROC_PROVIDER", raising=False)
     settings = Settings()
     assert settings.docs_dir == tmp_path
 
 
-def test_settings_default_model(monkeypatch):
+def test_settings_default_provider_is_gemini(monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    monkeypatch.delenv("RAROC_PROVIDER", raising=False)
+    settings = Settings()
+    assert settings.provider == "gemini"
+
+
+def test_settings_default_model_gemini(monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    monkeypatch.setenv("RAROC_PROVIDER", "gemini")
+    monkeypatch.delenv("RAROC_MODEL", raising=False)
+    settings = Settings()
+    assert settings.model == "gemini-3.1-flash"
+
+
+def test_settings_default_model_anthropic(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("RAROC_PROVIDER", "anthropic")
     monkeypatch.delenv("RAROC_MODEL", raising=False)
     settings = Settings()
     assert settings.model == "claude-opus-4-5"
 
 
-def test_settings_raises_when_api_key_missing(monkeypatch):
+def test_settings_raises_when_gemini_key_missing(monkeypatch):
+    monkeypatch.setenv("RAROC_PROVIDER", "gemini")
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="GOOGLE_API_KEY"):
+        Settings()
+
+
+def test_settings_raises_when_anthropic_key_missing(monkeypatch):
+    monkeypatch.setenv("RAROC_PROVIDER", "anthropic")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
         Settings()
 
+
+def test_settings_raises_on_unknown_provider(monkeypatch):
+    monkeypatch.setenv("RAROC_PROVIDER", "openai")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    with pytest.raises(ValueError, match="openai"):
+        Settings()
+
+
+# ── Loader tests ─────────────────────────────────────────────────────────────
 
 def test_load_system_prompt_contains_all_docs(docs_dir, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
