@@ -1,6 +1,7 @@
 import os
 import pytest
 from raroc_agent.config import Settings
+from raroc_agent.loader import load_system_prompt
 
 
 def test_settings_loads_docs_dir_from_env(tmp_path, monkeypatch):
@@ -21,3 +22,31 @@ def test_settings_raises_when_api_key_missing(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
         Settings()
+
+
+def test_load_system_prompt_contains_all_docs(docs_dir, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    prompt = load_system_prompt(docs_dir)
+    assert "You are an agent." in prompt
+    assert "RARoc formula is X." in prompt
+    assert "Think step by step." in prompt
+    assert "Public: anything public." in prompt
+
+
+def test_load_system_prompt_order_knowledge_before_framework(docs_dir, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    prompt = load_system_prompt(docs_dir)
+    kb_pos = prompt.index("KNOWLEDGE_BASE")
+    rf_pos = prompt.index("REASONING_FRAMEWORK")
+    assert kb_pos < rf_pos, "KNOWLEDGE_BASE must appear before REASONING_FRAMEWORK"
+
+
+def test_load_system_prompt_raises_on_missing_doc(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    # Only create 3 of 4 required docs
+    (tmp_path / "system_prompt.md").write_text("# SYS")
+    (tmp_path / "knowledge_base.md").write_text("# KB")
+    (tmp_path / "reasoning_framework.md").write_text("# RF")
+    # data_classification_policy.md intentionally missing
+    with pytest.raises(FileNotFoundError, match="data_classification_policy.md"):
+        load_system_prompt(tmp_path)
