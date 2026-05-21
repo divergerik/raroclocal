@@ -1,0 +1,30 @@
+# Virtual environments
+venv*/
+.venv/
+env/
+
+# Python cache / compile files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Project build/distribution artifacts
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Configuration and secrets
+.env
+
+# Testing cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editor and Tooling caches
+.vscode/
+.idea/
+.DS_Store
+.claude/

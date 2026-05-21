@@ -1,0 +1,14 @@
+.git
+.gitignore
+.venv
+venv
+venv311
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache
+tests
+.claude
+.gemini
+*.egg-info
